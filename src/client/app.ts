@@ -166,7 +166,10 @@
 
   type StatusFilter = 'all' | 'completed' | 'upcoming';
 
+  type ExportQuality = 'fhd' | 'hd';
+
   interface SavedPrefs {
+    exportQuality?: ExportQuality;
     mode?: CardMode;
     year?: string;
     status?: StatusFilter;
@@ -199,6 +202,7 @@
       ? saved.status
       : 'all') as StatusFilter,
     ignoreArchived: saved.ignoreArchived !== false,
+    exportQuality: (saved.exportQuality === 'hd' ? 'hd' : 'fhd') as ExportQuality,
     presetId: saved.presetId || 'classic',
     flightsTheme: saved.flightsTheme || { bg: '#0B112B', map: '#263473', accent: '#FF6A57' },
     hotelsTheme: saved.hotelsTheme || { bg: '#061D17', map: '#175447', accent: '#3CE8B5' },
@@ -210,7 +214,7 @@
     flagStack: Boolean(saved.flagStack),
     hostContext: null as TrekHostContext | null,
     data: null as PassportBootPayload | null,
-    modalDataUrl: null as string | null,
+    modalImageUrl: null as string | null,
     copyBtnTimer: 0,
     modalCopyBtnTimer: 0,
     lastRenderedStats: null as ComputedViewStats | null,
@@ -226,6 +230,7 @@
           year: state.year,
           status: state.status,
           ignoreArchived: state.ignoreArchived,
+          exportQuality: state.exportQuality,
           presetId: state.presetId,
           flightsTheme: state.flightsTheme,
           hotelsTheme: state.hotelsTheme,
@@ -1818,18 +1823,48 @@
     const hotelsImg = document.getElementById('pp-img-hotels') as HTMLImageElement | null;
 
     if (flightsWrap && flightsCanvas && flightsImg && !flightsWrap.hidden) {
-      try {
-        flightsImg.src = flightsCanvas.toDataURL('image/png');
-      } catch {
-        // Ignore PNG encoding failure
-      }
+      void setImageFromCanvas(flightsImg, atExportQuality(flightsCanvas));
     }
     if (hotelsWrap && hotelsCanvas && hotelsImg && !hotelsWrap.hidden) {
-      try {
-        hotelsImg.src = hotelsCanvas.toDataURL('image/png');
-      } catch {
-        // Ignore PNG encoding failure
-      }
+      void setImageFromCanvas(hotelsImg, atExportQuality(hotelsCanvas));
+    }
+  }
+
+  /** The canvas itself for Full HD, or a two-thirds size copy of it for HD. */
+  function atExportQuality(canvas: HTMLCanvasElement): HTMLCanvasElement {
+    if (state.exportQuality !== 'hd') return canvas;
+    const small = document.createElement('canvas');
+    small.width = Math.round((canvas.width * 2) / 3);
+    small.height = Math.round((canvas.height * 2) / 3);
+    const ctx = small.getContext('2d');
+    if (!ctx) return canvas;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(canvas, 0, 0, small.width, small.height);
+    return small;
+  }
+
+  const imageUrls = new WeakMap<HTMLImageElement, string>();
+  const imageRequests = new WeakMap<HTMLImageElement, number>();
+
+  /**
+   * Shows the canvas in an image through a short blob: link. A base64 data URL would be copied
+   * along with the picture, which can hang the browser. Resolves to null if it was superseded
+   * or could not be encoded.
+   */
+  async function setImageFromCanvas(img: HTMLImageElement, canvas: HTMLCanvasElement): Promise<string | null> {
+    const request = (imageRequests.get(img) || 0) + 1;
+    imageRequests.set(img, request);
+    try {
+      const blob = await canvasToBlob(canvas);
+      if (imageRequests.get(img) !== request) return null;
+      const url = URL.createObjectURL(blob);
+      const previous = imageUrls.get(img);
+      imageUrls.set(img, url);
+      img.src = url;
+      if (previous) URL.revokeObjectURL(previous);
+      return url;
+    } catch {
+      return null;
     }
   }
 
@@ -1895,8 +1930,8 @@
     const flightsCanvas = document.getElementById('pp-canvas-flights') as HTMLCanvasElement | null;
     const hotelsCanvas = document.getElementById('pp-canvas-hotels') as HTMLCanvasElement | null;
     if (!flightsCanvas || !hotelsCanvas) return null;
-    if (state.mode === 'flights') return flightsCanvas;
-    if (state.mode === 'hotels') return hotelsCanvas;
+    if (state.mode === 'flights') return atExportQuality(flightsCanvas);
+    if (state.mode === 'hotels') return atExportQuality(hotelsCanvas);
 
     const comp = document.createElement('canvas');
     comp.width = 2220;
@@ -1907,7 +1942,7 @@
     ctx.fillRect(0, 0, comp.width, comp.height);
     ctx.drawImage(flightsCanvas, 0, 0);
     ctx.drawImage(hotelsCanvas, 1140, 0);
-    return comp;
+    return atExportQuality(comp);
   }
 
   function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
@@ -1949,50 +1984,21 @@
     return true;
   }
 
-  function copyDataUrlHtmlFallback(dataUrl: string): boolean {
-    try {
-      const box = document.createElement('div');
-      box.contentEditable = 'true';
-      box.style.position = 'fixed';
-      box.style.left = '-9999px';
-      box.style.top = '0';
-      box.style.opacity = '0';
-      const img = document.createElement('img');
-      img.src = dataUrl;
-      box.appendChild(img);
-      document.body.appendChild(box);
-      const range = document.createRange();
-      range.selectNode(img);
-      const sel = window.getSelection();
-      if (!sel) {
-        document.body.removeChild(box);
-        return false;
-      }
-      sel.removeAllRanges();
-      sel.addRange(range);
-      const ok = document.execCommand('copy');
-      sel.removeAllRanges();
-      document.body.removeChild(box);
-      return ok;
-    } catch {
-      return false;
-    }
-  }
-
-  function copyCanvasToClipboard(canvas: HTMLCanvasElement): Promise<'bitmap' | 'html' | false> {
+  /** Resolves to false when the frame may not write to the clipboard. */
+  function copyCanvasToClipboard(canvas: HTMLCanvasElement): Promise<boolean> {
     // Initiate ClipboardItem synchronously before awaiting so iOS Safari / WebKit retains user gesture activation.
     if (isClipboardWriteAllowedByPolicy() && navigator.clipboard && typeof window.ClipboardItem !== 'undefined') {
       try {
         const item = new window.ClipboardItem({ 'image/png': canvasToBlob(canvas) });
-        return navigator.clipboard
-          .write([item])
-          .then((): 'bitmap' => 'bitmap')
-          .catch(() => (copyDataUrlHtmlFallback(canvas.toDataURL('image/png')) ? 'html' : false));
+        return navigator.clipboard.write([item]).then(
+          () => true,
+          () => false
+        );
       } catch {
-        // Fall through to HTML copy fallback
+        // Treated as blocked
       }
     }
-    return Promise.resolve(copyDataUrlHtmlFallback(canvas.toDataURL('image/png')) ? 'html' : false);
+    return Promise.resolve(false);
   }
 
   function flashButtonText(
@@ -2028,19 +2034,18 @@
     );
   }
 
-  function openExportModal(attemptAutoDownload: boolean): void {
+  async function openExportModal(attemptAutoDownload: boolean): Promise<void> {
     try {
       const canvas = buildExportCanvas();
       if (!canvas) throw new Error('Canvas unavailable');
-      const dataUrl = canvas.toDataURL('image/png');
-      state.modalDataUrl = dataUrl;
-
       const modal = document.getElementById('pp-modal') as HTMLElement;
       const img = document.getElementById('pp-modal-img') as HTMLImageElement;
       const hintEl = document.getElementById('pp-modal-hint') as HTMLElement | null;
       const downloadBtn = document.getElementById('pp-modal-download') as HTMLButtonElement | null;
       const copyBtn = document.getElementById('pp-modal-copy') as HTMLButtonElement | null;
-      img.src = dataUrl;
+      const url = await setImageFromCanvas(img, canvas);
+      if (!url) throw new Error('Failed to encode PNG');
+      state.modalImageUrl = url;
 
       if (state.modalCopyBtnTimer) {
         window.clearTimeout(state.modalCopyBtnTimer);
@@ -2058,15 +2063,15 @@
             'Press and hold the passport image below to Save to Photos or Share, or tap Copy to Clipboard.';
         } else if (isSandboxedFrame) {
           hintEl.textContent =
-            'Right-click the passport image below and choose "Copy image" or "Save image as\u2026" to save the full-resolution PNG.';
+            'Right-click the passport image below and choose "Copy image" or "Save image as\u2026" to save the PNG.';
         } else {
           hintEl.textContent =
-            'Download the full-resolution PNG, copy it to your clipboard, or right-click the image below to save.';
+            'Download the PNG, copy it to your clipboard, or right-click the image below to save.';
         }
       }
 
       if (attemptAutoDownload && !isSandboxedFrame) {
-        triggerDownload(dataUrl, exportFilename());
+        triggerDownload(url, exportFilename());
       }
       modal.hidden = false;
     } catch (err) {
@@ -2170,6 +2175,9 @@
 
     const archivedBtn = document.getElementById('pp-ignore-archived');
     if (archivedBtn) archivedBtn.setAttribute('aria-checked', state.ignoreArchived ? 'true' : 'false');
+
+    const qualityEl = document.getElementById('pp-quality') as HTMLSelectElement | null;
+    if (qualityEl) qualityEl.value = state.exportQuality;
 
     const activeUnit = effectiveDistanceUnit();
     const unitBtns = document.querySelectorAll('[data-unit]');
@@ -2293,6 +2301,12 @@
       triggerAnimatedRender(false);
     });
 
+    document.getElementById('pp-quality')?.addEventListener('change', (ev) => {
+      state.exportQuality = (ev.currentTarget as HTMLSelectElement).value === 'hd' ? 'hd' : 'fhd';
+      savePrefs();
+      syncCardImageOverlays();
+    });
+
     document.getElementById('pp-color-target')?.addEventListener('change', (ev) => {
       state.colorTarget = (ev.currentTarget as HTMLSelectElement).value as ColorTarget;
       syncColorInputs();
@@ -2332,7 +2346,7 @@
     });
 
     document.getElementById('pp-export-btn')?.addEventListener('click', () => {
-      openExportModal(true);
+      void openExportModal(true);
     });
 
     document.getElementById('pp-copy-btn')?.addEventListener('click', () => {
@@ -2340,11 +2354,11 @@
         const canvas = buildExportCanvas();
         if (!canvas) throw new Error('Canvas unavailable');
         void copyCanvasToClipboard(canvas).then((result) => {
-          if (result === 'bitmap') {
+          if (result) {
             flashButtonText('pp-copy-btn', '\u2713 Copied!', 'Copy Photo', 'copyBtnTimer');
             notifyHost('success', 'Passport photo copied to clipboard');
           } else {
-            openExportModal(false);
+            void openExportModal(false);
           }
         });
       } catch (err) {
@@ -2364,7 +2378,7 @@
     });
 
     document.getElementById('pp-modal-download')?.addEventListener('click', () => {
-      if (state.modalDataUrl) triggerDownload(state.modalDataUrl, exportFilename());
+      if (state.modalImageUrl) triggerDownload(state.modalImageUrl, exportFilename());
     });
 
     document.getElementById('pp-modal-copy')?.addEventListener('click', () => {
@@ -2372,7 +2386,7 @@
         const canvas = buildExportCanvas();
         if (!canvas) throw new Error('Canvas unavailable');
         void copyCanvasToClipboard(canvas).then((result) => {
-          if (result === 'bitmap') {
+          if (result) {
             flashButtonText('pp-modal-copy', '\u2713 Copied to Clipboard', 'Copy to Clipboard', 'modalCopyBtnTimer');
             notifyHost('success', 'Passport photo copied to clipboard');
           } else {
