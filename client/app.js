@@ -96,6 +96,7 @@
         copyBtnTimer: 0,
         modalCopyBtnTimer: 0,
         lastRenderedStats: null,
+        loadingMore: false,
         rafId: 0,
     };
     function savePrefs() {
@@ -218,13 +219,34 @@
             return state.data.user.username;
         return 'Traveler';
     }
+    /** The trips that count: everything, or everything that is not archived. */
+    function withoutIgnored(items) {
+        return (items || []).filter((item) => !(state.ignoreArchived && item.isArchived));
+    }
+    function mostVisitedAirport(flights) {
+        const counts = new Map();
+        for (const f of flights) {
+            for (const code of [f.fromCode, f.toCode]) {
+                if (code)
+                    counts.set(code, (counts.get(code) || 0) + 1);
+            }
+        }
+        // On a tie the airport seen first wins, as on the server.
+        let best = '';
+        for (const [code, count] of counts) {
+            if (!best || count > counts.get(best))
+                best = code;
+        }
+        return best;
+    }
     function effectiveHomeAirport() {
         const manual = state.homeOverride.trim().toUpperCase();
         if (/^[A-Z]{3}$/.test(manual))
             return manual;
-        if (state.data?.settings?.homeAirport)
-            return state.data.settings.homeAirport;
-        return 'BOM';
+        const settings = state.data?.settings;
+        if (settings?.hasCustomHomeAirport && settings.homeAirport)
+            return settings.homeAirport;
+        return mostVisitedAirport(withoutIgnored(state.data?.flights)) || settings?.homeAirport || 'BOM';
     }
     function effectiveDistanceUnit() {
         if (state.unitOverride === 'mi' || state.unitOverride === 'km')
@@ -1475,6 +1497,56 @@
             return null;
         }
     }
+    /** Swaps the cards for a message when there is nothing on them, and sets Copy and Export. */
+    function updateAvailability(stats) {
+        const flightsShown = state.mode !== 'hotels';
+        const hotelsShown = state.mode !== 'flights';
+        const nothing = !(flightsShown && stats.flightStats.flightsCount > 0) &&
+            !(hotelsShown && stats.hotelStats.staysCount > 0);
+        // While trips are still arriving, an empty card may yet fill up.
+        const isEmpty = nothing && !state.loadingMore;
+        const empty = document.getElementById('pp-empty');
+        const cards = document.getElementById('pp-cards');
+        empty.hidden = !isEmpty;
+        cards.hidden = isEmpty;
+        if (isEmpty) {
+            const all = [
+                ...(flightsShown ? state.data?.flights || [] : []),
+                ...(hotelsShown ? state.data?.stays || [] : []),
+            ];
+            const noun = state.mode === 'flights' ? 'flights' : state.mode === 'hotels' ? 'hotel stays' : 'flights or stays';
+            const text = document.getElementById('pp-empty-text');
+            const reset = document.getElementById('pp-empty-reset');
+            reset.hidden = all.length === 0;
+            if (all.length === 0) {
+                text.textContent = `No ${noun} in your trips yet.`;
+            }
+            else if (all.every((item) => item.isArchived)) {
+                text.textContent = `Your ${noun} are all in archived trips.`;
+                reset.textContent = 'Show archived trips';
+            }
+            else {
+                text.textContent = `No ${noun} match these filters.`;
+                reset.textContent = 'Reset filters';
+            }
+        }
+        for (const id of ['pp-copy-btn', 'pp-export-btn']) {
+            document.getElementById(id).disabled = isEmpty || state.loadingMore;
+        }
+    }
+    function resetFilters() {
+        const onlyArchived = [
+            ...(state.mode !== 'hotels' ? state.data?.flights || [] : []),
+            ...(state.mode !== 'flights' ? state.data?.stays || [] : []),
+        ].every((item) => item.isArchived);
+        state.status = 'all';
+        state.year = 'all';
+        state.ignoreArchived = !onlyArchived;
+        refreshYears();
+        applyToolbarState();
+        savePrefs();
+        triggerAnimatedRender(true);
+    }
     function renderStatic() {
         if (state.rafId) {
             cancelAnimationFrame(state.rafId);
@@ -1483,6 +1555,7 @@
         const stats = computeViewStats();
         if (!stats)
             return;
+        updateAvailability(stats);
         state.lastRenderedStats = stats;
         paintFrame(stats, 1);
         syncCardImageOverlays();
@@ -1495,6 +1568,7 @@
         const targetStats = computeViewStats();
         if (!targetStats)
             return;
+        updateAvailability(targetStats);
         if (pulseCards) {
             // Ensure visibility toggles before pulsing CSS entrance
             const flightsWrap = document.getElementById('pp-wrap-flights');
@@ -1723,11 +1797,19 @@
             container.appendChild(btn);
         }
     }
+    function refreshYears() {
+        const counted = [
+            ...withoutIgnored(state.data?.flights),
+            ...withoutIgnored(state.data?.stays),
+        ];
+        const years = Array.from(new Set(counted.map((item) => item.year).filter(Number.isFinite)));
+        populateYears(years.sort((a, b) => b - a));
+    }
     function populateYears(years) {
         const sel = document.getElementById('pp-year');
         if (!sel)
             return;
-        const existing = sel.value || state.year;
+        const existing = state.year;
         sel.innerHTML = '';
         const allOpt = document.createElement('option');
         allOpt.value = 'all';
@@ -1816,6 +1898,7 @@
         });
         document.getElementById('pp-ignore-archived')?.addEventListener('click', () => {
             state.ignoreArchived = !state.ignoreArchived;
+            refreshYears();
             applyToolbarState();
             savePrefs();
             triggerAnimatedRender(false);
@@ -1903,6 +1986,7 @@
             savePrefs();
             triggerAnimatedRender(false);
         });
+        document.getElementById('pp-empty-reset')?.addEventListener('click', resetFilters);
         document.getElementById('pp-export-btn')?.addEventListener('click', () => {
             void openExportModal(true);
         });
@@ -1991,13 +2075,17 @@
     /** A large history arrives over several requests; keeps asking until every trip is in. */
     async function loadPendingTrips() {
         let pending = state.data?.pendingTrips || 0;
+        if (pending <= 0)
+            return;
+        state.loadingMore = true;
+        renderStatic();
         while (pending > 0) {
             showLoadingNote(`Loading ${pending} more trips\u2026`);
             try {
                 const next = await fetchPassportData();
                 const remaining = next.pendingTrips || 0;
                 state.data = next;
-                populateYears(next.years || []);
+                refreshYears();
                 applyToolbarState();
                 renderStatic();
                 // No progress means asking again will not help.
@@ -2009,6 +2097,8 @@
                 break;
             }
         }
+        state.loadingMore = false;
+        renderStatic();
         showLoadingNote((state.data?.pendingTrips || 0) > 0 ? 'Some trips could not be loaded. Refresh to try again.' : '');
     }
     function showLoadingNote(text) {
@@ -2067,7 +2157,7 @@
                 throw new Error('TREK plugin bridge is unavailable.');
             }
             state.data = payload;
-            populateYears(payload?.years || []);
+            refreshYears();
             applyToolbarState();
             statusEl.hidden = true;
             cardsEl.hidden = false;

@@ -520,6 +520,29 @@
       }
     }
 
+    .pp-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 50vh;
+      padding: 0 20px;
+      text-align: center;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .pp-empty[hidden] {
+      display: none;
+    }
+
+    .pp-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+      transform: none;
+    }
+
     .pp-error {
       color: #ff8a80;
     }
@@ -833,6 +856,11 @@
         <div id="pp-loading-text" class="pp-loading-text">Collecting your trips…</div>
       </div>
 
+      <div id="pp-empty" class="pp-empty" hidden>
+        <p id="pp-empty-text"></p>
+        <button id="pp-empty-reset" type="button" class="pp-btn pp-btn-primary">Reset filters</button>
+      </div>
+
       <div id="pp-cards" class="pp-cards" hidden>
         <div id="pp-wrap-flights" class="pp-card-wrap">
           <canvas
@@ -878,9 +906,9 @@
     </div>
   </div>
 
-  <script src="./fonts.js?v=1.0.0.1"></script>
-  <script src="./world-geo.js?v=1.0.0.1"></script>
-  <script src="./flags.js?v=1.0.0.1"></script>
-  <script src="./app.js?v=1.0.0.1"></script>
+  <script src="./fonts.js?v=1.0.0.2"></script>
+  <script src="./world-geo.js?v=1.0.0.2"></script>
+  <script src="./flags.js?v=1.0.0.2"></script>
+  <script src="./app.js?v=1.0.0.2"></script>
 </body>
 </html>

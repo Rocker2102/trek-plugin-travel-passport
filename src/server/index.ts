@@ -236,6 +236,8 @@ const plugin = definePlugin({
           holderNameSetting || req.user?.username || 'Traveler'
         ).trim();
         const homeAirport = deriveHomeAirport(flights, homeAirportSetting);
+        // Tells the page whether it may work the airport out again from the trips it is showing.
+        const hasCustomHomeAirport = /^[A-Z]{3}$/i.test(String(homeAirportSetting || '').trim());
         const distanceUnit =
           distanceUnitSetting === 'mi' || distanceUnitSetting === 'km'
             ? distanceUnitSetting
@@ -248,6 +250,7 @@ const plugin = definePlugin({
             settings: {
               holderName,
               hasCustomHolderName,
+              hasCustomHomeAirport,
               homeAirport,
               distanceUnit,
             },

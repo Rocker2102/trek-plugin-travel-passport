@@ -95,6 +95,7 @@ interface PassportBootPayload {
   settings?: {
     holderName?: string;
     hasCustomHolderName?: boolean;
+    hasCustomHomeAirport?: boolean;
     homeAirport?: string;
     distanceUnit?: 'auto' | 'km' | 'mi';
   };
