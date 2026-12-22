@@ -2427,6 +2427,39 @@
     docStyle.setProperty('--trek-inset-left', `${insets.left || 0}px`);
   }
 
+  async function fetchPassportData(): Promise<PassportBootPayload> {
+    const res = await window.trek.invoke('/data', { method: 'GET' });
+    return res && Array.isArray(res.flights) ? res : res?.body || res;
+  }
+
+  /** A large history arrives over several requests; keeps asking until every trip is in. */
+  async function loadPendingTrips(): Promise<void> {
+    let pending = state.data?.pendingTrips || 0;
+    while (pending > 0) {
+      showLoadingNote(`Loading ${pending} more trips\u2026`);
+      try {
+        const next = await fetchPassportData();
+        const remaining = next.pendingTrips || 0;
+        state.data = next;
+        populateYears(next.years || []);
+        applyToolbarState();
+        renderStatic();
+        // No progress means asking again will not help.
+        if (remaining >= pending) break;
+        pending = remaining;
+      } catch {
+        break;
+      }
+    }
+    showLoadingNote((state.data?.pendingTrips || 0) > 0 ? 'Some trips could not be loaded. Refresh to try again.' : '');
+  }
+
+  function showLoadingNote(text: string): void {
+    const note = document.getElementById('pp-status') as HTMLElement;
+    note.textContent = text;
+    note.hidden = !text;
+  }
+
   async function init(): Promise<void> {
     wireControls();
     applyToolbarState();
@@ -2448,8 +2481,7 @@
       if (window.__PASSPORT_BOOT_DATA__) {
         payload = window.__PASSPORT_BOOT_DATA__;
       } else if (window.trek && typeof window.trek.invoke === 'function') {
-        const res = await window.trek.invoke('/data', { method: 'GET' });
-        payload = res && Array.isArray(res.flights) ? res : res?.body || res;
+        payload = await fetchPassportData();
       } else {
         throw new Error('TREK plugin bridge is unavailable.');
       }
@@ -2460,6 +2492,7 @@
       statusEl.hidden = true;
       cardsEl.hidden = false;
       triggerAnimatedRender(true);
+      void loadPendingTrips();
 
       if (document.fonts && document.fonts.ready) {
         void document.fonts.ready.then(() => {

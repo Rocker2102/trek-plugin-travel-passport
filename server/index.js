@@ -8,10 +8,37 @@ CREATE TABLE IF NOT EXISTS trip_cache (
   payload TEXT NOT NULL
 )`;
 const TRIP_FETCH_CONCURRENCY = 3;
-const INITIAL_BURST_TRIPS = 8;
-const PACED_TRIP_DELAY_MS = 160;
+// TREK refuses ctx.* calls beyond a burst of 60, then 20 a second. Stay under both.
+const CALL_BURST = 40;
+const CALLS_PER_SECOND = 16;
+// TREK's browser side gives up after 8 seconds, so a request stops fetching trips well before.
+const FETCH_BUDGET_MS = 4500;
 function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
+}
+let callTokens = CALL_BURST;
+let callTokensAt = Date.now();
+/** Waits until this many host calls fit within the rate limit. Shared by all requests. */
+async function reserveCalls(count) {
+    const now = Date.now();
+    callTokens = Math.min(CALL_BURST, callTokens + ((now - callTokensAt) / 1000) * CALLS_PER_SECOND);
+    callTokensAt = now;
+    callTokens -= count;
+    if (callTokens < 0)
+        await sleep((-callTokens / CALLS_PER_SECOND) * 1000);
+}
+/** Runs a host call, waiting and trying again if TREK still says it came too fast. */
+async function retryIfThrottled(call) {
+    for (let attempt = 1;; attempt++) {
+        try {
+            return await call();
+        }
+        catch (err) {
+            if (attempt >= 4 || !/rate limit/i.test(String(err?.message)))
+                throw err;
+            await sleep(400 * attempt);
+        }
+    }
 }
 function todayIso() {
     const now = new Date();
@@ -58,19 +85,17 @@ async function fetchTripBundles(trips, ctx) {
         misses.push({ trip, versionKey });
     }
     let nextIdx = 0;
-    let fetchedCount = 0;
+    const deadline = Date.now() + FETCH_BUDGET_MS;
     async function worker() {
-        while (nextIdx < misses.length) {
+        while (nextIdx < misses.length && Date.now() < deadline) {
             const idx = nextIdx++;
             const { trip, versionKey } = misses[idx];
-            if (fetchedCount >= INITIAL_BURST_TRIPS) {
-                await sleep(PACED_TRIP_DELAY_MS);
-            }
-            fetchedCount++;
+            // Three reads and the cache write.
+            await reserveCalls(4);
             const [accommodations, days, places] = await Promise.all([
-                ctx.trips.getAccommodations(trip.id),
-                ctx.trips.getDays(trip.id),
-                ctx.trips.getPlaces(trip.id),
+                retryIfThrottled(() => ctx.trips.getAccommodations(trip.id)),
+                retryIfThrottled(() => ctx.trips.getDays(trip.id)),
+                retryIfThrottled(() => ctx.trips.getPlaces(trip.id)),
             ]);
             const accList = Array.isArray(accommodations) ? accommodations : [];
             const dayList = Array.isArray(days) ? days : [];
@@ -80,11 +105,11 @@ async function fetchTripBundles(trips, ctx) {
             placesByTrip.set(trip.id, placeList);
             if (versionKey !== '') {
                 try {
-                    await ctx.db.exec('INSERT OR REPLACE INTO trip_cache (trip_id, updated_at, payload) VALUES (?, ?, ?)', trip.id, versionKey, JSON.stringify({
+                    await retryIfThrottled(() => ctx.db.exec('INSERT OR REPLACE INTO trip_cache (trip_id, updated_at, payload) VALUES (?, ?, ?)', trip.id, versionKey, JSON.stringify({
                         accommodations: accList,
                         days: dayList,
                         places: placeList,
-                    }));
+                    })));
                 }
                 catch {
                     // Non-fatal if cache write fails or runs against read-only mock db
@@ -96,7 +121,12 @@ async function fetchTripBundles(trips, ctx) {
     if (workerCount > 0) {
         await Promise.all(Array.from({ length: workerCount }, () => worker()));
     }
-    return { accommodationsByTrip, daysByTrip, placesByTrip };
+    return {
+        accommodationsByTrip,
+        daysByTrip,
+        placesByTrip,
+        pendingTrips: misses.length - nextIdx,
+    };
 }
 function deriveHomeAirport(flights, configuredHome) {
     const manual = String(configuredHome || '').trim().toUpperCase();
@@ -131,9 +161,11 @@ const plugin = (0, trek_plugin_sdk_1.definePlugin)({
             path: '/data',
             auth: true,
             async handler(req, ctx) {
+                // The cache read, two lists and three settings.
+                await reserveCalls(6);
                 const [trips, reservations, holderNameSetting, homeAirportSetting, distanceUnitSetting] = await Promise.all([
-                    ctx.trips.listMine(),
-                    ctx.reservations.listMine(),
+                    retryIfThrottled(() => ctx.trips.listMine()),
+                    retryIfThrottled(() => ctx.reservations.listMine()),
                     ctx.settings.get('holder_name').catch(() => undefined),
                     ctx.settings.get('home_airport').catch(() => undefined),
                     ctx.settings.get('distance_unit').catch(() => undefined),
@@ -141,7 +173,7 @@ const plugin = (0, trek_plugin_sdk_1.definePlugin)({
                 const tripList = Array.isArray(trips) ? trips : [];
                 const resList = Array.isArray(reservations) ? reservations : [];
                 const tripsMap = new Map(tripList.map((t) => [t.id, t]));
-                const { accommodationsByTrip, daysByTrip, placesByTrip } = await fetchTripBundles(tripList, ctx);
+                const { accommodationsByTrip, daysByTrip, placesByTrip, pendingTrips } = await fetchTripBundles(tripList, ctx);
                 const actingUserId = req.user?.id ?? null;
                 const flights = (0, passport_data_1.collectFlights)(resList, tripsMap, actingUserId, daysByTrip);
                 const stays = (0, passport_data_1.collectStays)(tripList, accommodationsByTrip, daysByTrip, placesByTrip, resList);
@@ -175,6 +207,7 @@ const plugin = (0, trek_plugin_sdk_1.definePlugin)({
                         stays,
                         years,
                         today: todayIso(),
+                        pendingTrips,
                     },
                 };
             },

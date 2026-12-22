@@ -102,6 +102,7 @@ interface PassportBootPayload {
   stays?: ClientStayRecord[];
   years?: number[];
   today?: string;
+  pendingTrips?: number;
   body?: PassportBootPayload;
 }
 

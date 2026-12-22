@@ -230,6 +230,44 @@ test('GET /data with dev-fixtures runs cleanly via createMockHost', async () => 
   });
 });
 
+test('GET /data stays within the host rate limit and finishes over several requests', async () => {
+  let tokens = 60;
+  let last = Date.now();
+  const limited = (fn) => async (...args) => {
+    const now = Date.now();
+    tokens = Math.min(60, tokens + ((now - last) / 1000) * 20);
+    last = now;
+    assert.ok(tokens >= 1, 'host rate limit exceeded');
+    tokens -= 1;
+    return fn(...args);
+  };
+  const cache = new Map();
+  const trips = Array.from({ length: 40 }, (_, i) => ({ id: 1000 + i, updated_at: 'v1' }));
+  const ctx = {
+    trips: {
+      listMine: limited(() => trips),
+      getAccommodations: limited(() => []),
+      getDays: limited(() => []),
+      getPlaces: limited(() => []),
+    },
+    reservations: { listMine: limited(() => []) },
+    settings: { get: limited(() => undefined) },
+    db: {
+      query: limited(() => [...cache.values()]),
+      exec: limited((sql, trip_id, updated_at, payload) => cache.set(trip_id, { trip_id, updated_at, payload })),
+    },
+  };
+  const data = plugin.routes.find((r) => r.path === '/data');
+
+  let pending = Infinity;
+  for (let request = 0; request < 5 && pending > 0; request++) {
+    pending = (await data.handler({ user: { id: 1 } }, ctx)).body.pendingTrips;
+  }
+
+  assert.equal(pending, 0);
+  assert.equal(cache.size, 40);
+});
+
 test('formatAirDurationParts converts minutes to compact d/h and h/m tokens', () => {
   assert.deepEqual(formatAirDurationParts(0).tokens, [{ num: '0', unit: 'h' }]);
   assert.equal(formatAirDurationParts(81 * 60).text, '3d 9h');
