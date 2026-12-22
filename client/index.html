@@ -80,6 +80,11 @@
       margin: 0 auto;
     }
 
+    /* Narrow screens: the toolbar and drawer lay out as if the sidebar were not there. */
+    .pp-sidebar {
+      display: contents;
+    }
+
     .pp-toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -514,120 +519,175 @@
         width: min(350px, 92vw);
       }
     }
+
+    /* Desktop: controls in a left column, so opening Customize never pushes the cards down. */
+    @media (min-width: 900px) {
+      .pp-shell {
+        display: grid;
+        grid-template-columns: 300px minmax(0, 1fr);
+        align-items: start;
+      }
+
+      .pp-sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        position: sticky;
+        top: calc(14px + var(--trek-inset-top, 0px));
+        max-height: calc(100vh - 28px - var(--trek-inset-top, 0px) - var(--trek-inset-bottom, 0px));
+        overflow-y: auto;
+      }
+
+      .pp-toolbar,
+      .pp-group {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        align-items: stretch;
+      }
+
+      .pp-toolbar,
+      .pp-drawer {
+        flex-shrink: 0;
+      }
+
+      .pp-sidebar .pp-seg {
+        display: flex;
+      }
+
+      .pp-sidebar .pp-seg button {
+        flex: 1;
+        padding: 0 6px;
+      }
+
+      .pp-drawer {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .pp-stage {
+        padding-top: 0;
+      }
+
+      /* Keep a whole card on screen: its height is 16/9 of its width. */
+      .pp-canvas {
+        width: clamp(260px, calc((100vh - 60px) * 9 / 16), 372px);
+      }
+    }
   </style>
 </head>
 <body>
   <div class="pp-shell">
-    <header class="pp-toolbar" aria-label="Passport controls">
-      <div class="pp-group">
-        <div class="pp-seg" role="group" aria-label="Passport view">
-          <button type="button" data-mode="flights" aria-pressed="true">Flights</button>
-          <button type="button" data-mode="hotels" aria-pressed="false">Hotels</button>
-          <button type="button" data-mode="both" aria-pressed="false">Both</button>
-        </div>
+    <div class="pp-sidebar">
+      <header class="pp-toolbar" aria-label="Passport controls">
+        <div class="pp-group">
+          <div class="pp-seg" role="group" aria-label="Passport view">
+            <button type="button" data-mode="flights" aria-pressed="true">Flights</button>
+            <button type="button" data-mode="hotels" aria-pressed="false">Hotels</button>
+            <button type="button" data-mode="both" aria-pressed="false">Both</button>
+          </div>
 
-        <select id="pp-year" class="pp-select" aria-label="Year filter">
-          <option value="all">All Time</option>
-        </select>
-
-        <div class="pp-seg" role="group" aria-label="Trip status">
-          <button type="button" data-status="all" aria-pressed="true">All</button>
-          <button type="button" data-status="completed" aria-pressed="false">Completed</button>
-          <button type="button" data-status="upcoming" aria-pressed="false">Upcoming</button>
-        </div>
-
-        <button
-          id="pp-ignore-archived"
-          type="button"
-          class="pp-switch-btn"
-          role="switch"
-          aria-checked="true"
-        >
-          <span class="pp-switch-track" aria-hidden="true"><span class="pp-switch-thumb"></span></span>
-          <span>Ignore archived</span>
-        </button>
-      </div>
-
-      <div class="pp-group">
-        <button id="pp-customize-btn" type="button" class="pp-btn" aria-expanded="false">
-          Customize
-        </button>
-        <button id="pp-copy-btn" type="button" class="pp-btn">Copy Photo</button>
-        <button id="pp-export-btn" type="button" class="pp-btn pp-btn-primary">Export Photo</button>
-      </div>
-    </header>
-
-    <section id="pp-drawer" class="pp-drawer" hidden aria-label="Customize passport appearance">
-      <div class="pp-field">
-        <label for="pp-holder">Holder Name</label>
-        <input id="pp-holder" type="text" class="pp-input" placeholder="Your name" />
-      </div>
-
-      <div class="pp-field">
-        <label for="pp-home">Home Airport (IATA)</label>
-        <input id="pp-home" type="text" maxlength="4" class="pp-input pp-input-sm" placeholder="BOM" />
-      </div>
-
-      <div class="pp-field">
-        <label>Distance Unit</label>
-        <div class="pp-seg" role="group" aria-label="Distance unit">
-          <button type="button" data-unit="km" aria-pressed="true">km</button>
-          <button type="button" data-unit="mi" aria-pressed="false">mi</button>
-        </div>
-      </div>
-
-      <div class="pp-field">
-        <label>Flag Style</label>
-        <div class="pp-seg" role="group" aria-label="Flag style">
-          <button type="button" data-flag-shape="circle" aria-pressed="true">Circle</button>
-          <button type="button" data-flag-shape="rect" aria-pressed="false">Rectangle</button>
-        </div>
-      </div>
-
-      <div class="pp-field">
-        <label>Flag Stacking</label>
-        <button
-          id="pp-flag-stack"
-          type="button"
-          class="pp-switch-btn"
-          role="switch"
-          aria-checked="false"
-        >
-          <span class="pp-switch-track" aria-hidden="true"><span class="pp-switch-thumb"></span></span>
-          <span>Stack flags</span>
-        </button>
-      </div>
-
-      <div class="pp-field" style="grid-column: 1 / -1;">
-        <label>Theme Presets</label>
-        <div id="pp-presets" class="pp-presets"></div>
-      </div>
-
-      <div class="pp-field" style="grid-column: 1 / -1;">
-        <label>Custom Colors</label>
-        <div class="pp-pickers">
-          <select id="pp-color-target" class="pp-select" aria-label="Apply colors to">
-            <option value="active">Active Passport</option>
-            <option value="flights">Flights Card</option>
-            <option value="hotels">Hotels Card</option>
-            <option value="both">Both Cards</option>
+          <select id="pp-year" class="pp-select" aria-label="Year filter">
+            <option value="all">All Time</option>
           </select>
-          <label class="pp-color-chip">
-            <input id="pp-color-bg" type="color" value="#0B112B" />
-            <span>Card Background</span>
-          </label>
-          <label class="pp-color-chip">
-            <input id="pp-color-map" type="color" value="#24316B" />
-            <span>Map Color</span>
-          </label>
-          <label class="pp-color-chip">
-            <input id="pp-color-accent" type="color" value="#FF6A57" />
-            <span>Accent / Glow</span>
-          </label>
-          <button id="pp-reset-theme" type="button" class="pp-btn">Reset Colors</button>
+
+          <div class="pp-seg" role="group" aria-label="Trip status">
+            <button type="button" data-status="all" aria-pressed="true">All</button>
+            <button type="button" data-status="completed" aria-pressed="false">Completed</button>
+            <button type="button" data-status="upcoming" aria-pressed="false">Upcoming</button>
+          </div>
+
+          <button
+            id="pp-ignore-archived"
+            type="button"
+            class="pp-switch-btn"
+            role="switch"
+            aria-checked="true"
+          >
+            <span class="pp-switch-track" aria-hidden="true"><span class="pp-switch-thumb"></span></span>
+            <span>Ignore archived</span>
+          </button>
         </div>
-      </div>
-    </section>
+
+        <div class="pp-group">
+          <button id="pp-customize-btn" type="button" class="pp-btn" aria-expanded="false">
+            Customize
+          </button>
+          <button id="pp-copy-btn" type="button" class="pp-btn">Copy Photo</button>
+          <button id="pp-export-btn" type="button" class="pp-btn pp-btn-primary">Export Photo</button>
+        </div>
+      </header>
+
+      <section id="pp-drawer" class="pp-drawer" hidden aria-label="Customize passport appearance">
+        <div class="pp-field">
+          <label for="pp-holder">Holder Name</label>
+          <input id="pp-holder" type="text" class="pp-input" placeholder="Your name" />
+        </div>
+
+        <div class="pp-field">
+          <label for="pp-home">Home Airport (IATA)</label>
+          <input id="pp-home" type="text" maxlength="4" class="pp-input pp-input-sm" placeholder="BOM" />
+        </div>
+
+        <div class="pp-field">
+          <label>Distance Unit</label>
+          <div class="pp-seg" role="group" aria-label="Distance unit">
+            <button type="button" data-unit="km" aria-pressed="true">km</button>
+            <button type="button" data-unit="mi" aria-pressed="false">mi</button>
+          </div>
+        </div>
+
+        <div class="pp-field">
+          <label>Flag Style</label>
+          <div class="pp-seg" role="group" aria-label="Flag style">
+            <button type="button" data-flag-shape="circle" aria-pressed="true">Circle</button>
+            <button type="button" data-flag-shape="rect" aria-pressed="false">Rectangle</button>
+          </div>
+        </div>
+
+        <div class="pp-field">
+          <label>Flag Stacking</label>
+          <button
+            id="pp-flag-stack"
+            type="button"
+            class="pp-switch-btn"
+            role="switch"
+            aria-checked="false"
+          >
+            <span class="pp-switch-track" aria-hidden="true"><span class="pp-switch-thumb"></span></span>
+            <span>Stack flags</span>
+          </button>
+        </div>
+
+        <div class="pp-field" style="grid-column: 1 / -1;">
+          <label>Theme Presets</label>
+          <div id="pp-presets" class="pp-presets"></div>
+        </div>
+
+        <div class="pp-field" style="grid-column: 1 / -1;">
+          <label>Custom Colors</label>
+          <div class="pp-pickers">
+            <select id="pp-color-target" class="pp-select" aria-label="Apply colors to">
+              <option value="active">Active Passport</option>
+              <option value="flights">Flights Card</option>
+              <option value="hotels">Hotels Card</option>
+              <option value="both">Both Cards</option>
+            </select>
+            <label class="pp-color-chip">
+              <input id="pp-color-bg" type="color" value="#0B112B" />
+              <span>Card Background</span>
+            </label>
+            <label class="pp-color-chip">
+              <input id="pp-color-map" type="color" value="#24316B" />
+              <span>Map Color</span>
+            </label>
+            <label class="pp-color-chip">
+              <input id="pp-color-accent" type="color" value="#FF6A57" />
+              <span>Accent / Glow</span>
+            </label>
+            <button id="pp-reset-theme" type="button" class="pp-btn">Reset Colors</button>
+          </div>
+        </div>
+      </section>
+    </div>
 
     <main class="pp-stage">
       <div id="pp-status" class="pp-status">Loading travel passport…</div>
