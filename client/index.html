@@ -571,6 +571,15 @@
       .pp-canvas {
         width: clamp(260px, calc((100vh - 60px) * 9 / 16), 372px);
       }
+
+      .pp-stage {
+        container-type: inline-size;
+      }
+
+      /* With both cards showing, shrink them to share the row instead of stacking. */
+      .pp-cards:has(#pp-wrap-flights:not([hidden])):has(#pp-wrap-hotels:not([hidden])) .pp-canvas {
+        width: clamp(260px, min(calc((100vh - 60px) * 9 / 16), calc((100cqw - 24px) / 2)), 372px);
+      }
     }
   </style>
 </head>
