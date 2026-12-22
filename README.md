@@ -22,5 +22,5 @@ Each passport card renders an offline vector or dot-matrix world map with plotte
 ## Setup
 
 1. Install the plugin in TREK via **Admin → Plugins** (upload `plugin.zip` or link the plugin directory in dev mode) and activate it.
-2. Open **Passport** from TREK's navigation bar to view your Flights and Hotels passport cards.
-3. Optionally set your default passport holder name, home airport code, and preferred distance units under **Settings → Plugins → Passport**, or adjust them live in the toolbar before exporting a PNG photo.
+2. Open **Travel Passport** from TREK's navigation bar to view your Flights and Hotels passport cards.
+3. Optionally set your default passport holder name, home airport code, and preferred distance units under **Settings → Plugins → Travel Passport**, or adjust them live in the toolbar before exporting a PNG photo.

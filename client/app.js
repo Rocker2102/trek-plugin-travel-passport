@@ -2014,7 +2014,30 @@
     function showLoadingNote(text) {
         const note = document.getElementById('pp-status');
         note.textContent = text;
+        note.className = 'pp-status pp-note';
         note.hidden = !text;
+    }
+    const LOADING_MESSAGES = [
+        'Collecting your trips\u2026',
+        'Charting your flights\u2026',
+        'Counting your hotel nights\u2026',
+        'Stamping your passport\u2026',
+        'Almost done\u2026',
+    ];
+    /** Steps through the loading messages, staying on the last. Returns a function that stops it. */
+    function startLoadingMessages() {
+        const text = document.getElementById('pp-loading-text');
+        let index = 0;
+        const timer = window.setInterval(() => {
+            if (!text || index >= LOADING_MESSAGES.length - 1)
+                return;
+            text.textContent = LOADING_MESSAGES[++index];
+            // Restart the entrance animation for the new message.
+            text.style.animation = 'none';
+            void text.offsetWidth;
+            text.style.animation = '';
+        }, 1400);
+        return () => window.clearInterval(timer);
     }
     async function init() {
         wireControls();
@@ -2030,6 +2053,7 @@
                     renderStatic();
             });
         }
+        const stopLoadingMessages = startLoadingMessages();
         try {
             let payload = null;
             if (window.__PASSPORT_BOOT_DATA__) {
@@ -2058,6 +2082,9 @@
         catch (err) {
             statusEl.textContent = `Could not load travel passport: ${err.message || err}`;
             statusEl.className = 'pp-status pp-error';
+        }
+        finally {
+            stopLoadingMessages();
         }
     }
     if (document.readyState === 'loading') {
