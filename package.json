@@ -1,0 +1,21 @@
+{
+  "name": "travel-passport",
+  "version": "1.0.0",
+  "description": "Customizable flight and hotel passport cards with world maps, travel statistics, and high-resolution photo export.",
+  "type": "commonjs",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.server.json && tsc -p tsconfig.client.json",
+    "test": "npm run build && node --test tests/passport.test.js",
+    "dev": "npm run build && trek-plugin dev",
+    "status": "trek-plugin status",
+    "validate": "npm run build && trek-plugin validate",
+    "pack": "npm run build && trek-plugin pack"
+  },
+  "devDependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@types/node": "^26.6.6",
+    "trek-plugin-sdk": "^1.7.0",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,26 @@
+# Travel Passport for TREK
+
+Generate customizable, photo-exportable **Flight Passport** and **Hotel Passport** cards directly from your TREK trips, flights and accommodations.
+
+## What it does
+
+Travel Passport reads your accessible trips, flight reservations (including AirTrail-synced and multi-leg bookings), and hotel stays to build shareable high-resolution passport cards inside TREK. You can switch between **Flights**, **Hotels**, or a **Both** side-by-side layout, filter by **All Time** or any individual year, show **All**, **Completed** or **Upcoming** travel, leave out archived trips with **Ignore archived** (on by default), and customize the color palette, passport holder name, home airport code, and distance units.
+
+Each passport card renders an offline vector or dot-matrix world map with plotted flight arcs or glowing stay pins, crisp vector country flags, deduplicated travel statistics (flights, distance, airports, air time, airlines, nights, stays, unique properties, cities, and countries), and can be exported as a high-resolution PNG photo or copied directly to your clipboard.
+
+## Screenshots
+
+![Travel Passport](./docs/screenshot.png)
+
+## Permissions
+
+| Permission | Why it is needed |
+|---|---|
+| `db:read:trips` | Reads your accessible trips, flight reservations, endpoints, days, places, and accommodations to compute passport maps and statistics. |
+| `db:own` | Caches per-trip accommodation and day snapshots in the plugin's private SQLite database so repeat loads stay fast and well within host RPC rate limits. |
+
+## Setup
+
+1. Install the plugin in TREK via **Admin → Plugins** (upload `plugin.zip` or link the plugin directory in dev mode) and activate it.
+2. Open **Passport** from TREK's navigation bar to view your Flights and Hotels passport cards.
+3. Optionally set your default passport holder name, home airport code, and preferred distance units under **Settings → Plugins → Passport**, or adjust them live in the toolbar before exporting a PNG photo.

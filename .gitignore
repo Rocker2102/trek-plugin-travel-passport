@@ -1,0 +1,9 @@
+.trek-dev/
+
+node_modules/
+
+*.zip
+backup/
+
+temp/
+dev-fixtures.json

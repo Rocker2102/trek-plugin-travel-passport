@@ -1,0 +1,49 @@
+{
+  "id": "travel-passport",
+  "name": "Passport",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "type": "page",
+  "trek": ">=4.0.0 <6.0.0",
+  "author": "rocker",
+  "description": "Customizable flight and hotel passport cards with world maps, travel statistics, and high-resolution photo export.",
+  "icon": "Stamp",
+  "license": "MIT",
+  "homepage": "https://github.com/liketrek/TREK",
+  "tags": ["passport", "flights", "hotels", "statistics", "map"],
+  "nativeModules": false,
+  "permissions": ["db:read:trips", "db:own"],
+  "settings": [
+    {
+      "key": "holder_name",
+      "label": "Passport holder name",
+      "input_type": "text",
+      "scope": "user",
+      "required": false,
+      "placeholder": "Auto-detected from your TREK profile",
+      "hint": "Displayed on exported passport cards. Can also be edited directly in the Passport toolbar."
+    },
+    {
+      "key": "home_airport",
+      "label": "Home airport code",
+      "input_type": "text",
+      "scope": "user",
+      "required": false,
+      "placeholder": "e.g. BOM",
+      "hint": "3-letter IATA code shown on the flight passport stamp. Defaults to your most-visited airport."
+    },
+    {
+      "key": "distance_unit",
+      "label": "Distance unit",
+      "input_type": "select",
+      "scope": "user",
+      "required": false,
+      "default": "auto",
+      "options": [
+        { "value": "auto", "label": "Follow TREK profile" },
+        { "value": "km", "label": "Kilometers (km)" },
+        { "value": "mi", "label": "Miles (mi)" }
+      ]
+    }
+  ]
+}

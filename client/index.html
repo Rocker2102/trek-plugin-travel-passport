@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Travel Passport</title>
+  <!-- trek:ui -->
+  <style>
+    :root {
+      --pp-bg: var(--bg-primary, #ffffff);
+      --pp-surface: var(--bg-card, #ffffff);
+      --pp-surface-2: var(--bg-secondary, #f8fafc);
+      --pp-border: var(--border-primary, #e5e7eb);
+      --pp-text: var(--text-primary, #111827);
+      --pp-muted: var(--text-muted, #6b7280);
+      --pp-accent: var(--accent, #2563eb);
+      --pp-accent-fg: var(--accent-text, #ffffff);
+      --pp-radius: var(--radius-lg, 16px);
+    }
+
+    [data-theme="dark"] {
+      --pp-bg: var(--bg-primary, #121215);
+      --pp-surface: var(--bg-card, #131316);
+      --pp-surface-2: var(--bg-secondary, #1a1a1e);
+      --pp-border: var(--border-primary, #27272a);
+      --pp-text: var(--text-primary, #f4f4f5);
+      --pp-muted: var(--text-muted, #a1a1aa);
+      --pp-accent: var(--accent, #e4e4e7);
+      --pp-accent-fg: var(--accent-text, #09090b);
+    }
+
+    .trek-select-trigger {
+      min-height: 44px !important;
+      font-size: 13.5px !important;
+      border-radius: 10px !important;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--pp-bg);
+      color: var(--pp-text);
+      font-family: var(--trek-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+
+    html[data-fill] {
+      height: 100%;
+      overflow: hidden;
+    }
+
+    html[data-fill] body,
+    html[data-fill] body.trek-ui {
+      height: 100% !important;
+      overflow-x: hidden !important;
+      overflow-y: auto !important;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+    }
+
+    .pp-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding:
+        calc(14px + var(--trek-inset-top, 0px))
+        calc(18px + var(--trek-inset-right, 0px))
+        calc(24px + var(--trek-inset-bottom, 0px))
+        calc(18px + var(--trek-inset-left, 0px));
+      gap: 14px;
+      max-width: 1520px;
+      margin: 0 auto;
+    }
+
+    .pp-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 14px;
+      background: var(--pp-surface);
+      border: 1px solid var(--pp-border);
+      border-radius: var(--pp-radius);
+      padding: 10px 14px;
+    }
+
+    .pp-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pp-seg {
+      display: inline-flex;
+      background: var(--pp-surface-2);
+      border: 1px solid var(--pp-border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .pp-seg button {
+      min-height: 38px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--pp-muted);
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .pp-seg button[aria-pressed="true"] {
+      background: var(--pp-accent);
+      color: var(--pp-accent-fg);
+    }
+
+    .pp-select,
+    .pp-input {
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--pp-border);
+      background: var(--pp-surface-2);
+      color: var(--pp-text);
+      font: inherit;
+      font-size: 14px;
+    }
+
+    .pp-input-sm {
+      width: 100px;
+      text-transform: uppercase;
+    }
+
+    .pp-switch-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--pp-border);
+      background: var(--pp-surface-2);
+      color: var(--pp-text);
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .pp-switch-track {
+      width: 38px;
+      height: 22px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.35);
+      position: relative;
+      transition: background 0.18s ease;
+      flex-shrink: 0;
+    }
+
+    .pp-switch-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 0.18s ease;
+    }
+
+    .pp-switch-btn[aria-checked="true"] .pp-switch-track {
+      background: var(--pp-accent);
+    }
+
+    .pp-switch-btn[aria-checked="true"] .pp-switch-thumb {
+      transform: translateX(16px);
+    }
+
+    .pp-btn {
+      min-height: 44px;
+      padding: 0 15px;
+      border-radius: 10px;
+      border: 1px solid var(--pp-border);
+      background: var(--pp-surface-2);
+      color: var(--pp-text);
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    .pp-btn:hover {
+      opacity: 0.92;
+    }
+
+    .pp-btn:active {
+      transform: scale(0.98);
+    }
+
+    .pp-btn-primary {
+      background: var(--pp-accent);
+      border-color: transparent;
+      color: var(--pp-accent-fg);
+    }
+
+    .pp-btn[aria-expanded="true"] {
+      border-color: var(--pp-accent);
+    }
+
+    .pp-btn[hidden] {
+      display: none;
+    }
+
+    .pp-drawer {
+      background: var(--pp-surface);
+      border: 1px solid var(--pp-border);
+      border-radius: var(--pp-radius);
+      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px 18px;
+      align-items: end;
+    }
+
+    .pp-drawer[hidden] {
+      display: none;
+    }
+
+    .pp-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .pp-field label {
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--pp-muted);
+    }
+
+    .pp-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pp-swatch {
+      min-height: 36px;
+      padding: 4px 10px 4px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--pp-border);
+      background: var(--pp-surface-2);
+      color: var(--pp-text);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+    }
+
+    .pp-swatch.active {
+      border-color: var(--pp-accent);
+      box-shadow: 0 0 0 1px var(--pp-accent);
+    }
+
+    .pp-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      flex-shrink: 0;
+    }
+
+    .pp-pickers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .pp-color-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 44px;
+      padding: 4px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--pp-border);
+      background: var(--pp-surface-2);
+      font-size: 12.5px;
+    }
+
+    .pp-color-chip input[type="color"] {
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .pp-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 14px;
+      padding: 6px 0 18px;
+    }
+
+    .pp-cards {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 24px;
+      width: 100%;
+    }
+
+    @keyframes ppCardReveal {
+      from {
+        opacity: 0.45;
+        transform: translateY(8px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .pp-card-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      max-width: 100%;
+    }
+
+    .pp-card-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 26px;
+      opacity: 0;
+      cursor: context-menu;
+      -webkit-touch-callout: default;
+      user-select: auto;
+    }
+
+    .pp-card-img:not([src]),
+    .pp-card-img[src=""] {
+      pointer-events: none;
+    }
+
+    .pp-card-wrap.pp-entering {
+      animation: ppCardReveal 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .pp-card-wrap[hidden] {
+      display: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pp-card-wrap.pp-entering {
+        animation: none;
+      }
+    }
+
+    .pp-canvas {
+      display: block;
+      width: min(372px, 90vw);
+      height: auto;
+      aspect-ratio: 9 / 16;
+      border-radius: 26px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+      background: #0a0f24;
+    }
+
+    .pp-status {
+      text-align: center;
+      color: var(--pp-muted);
+      padding: 40px 20px;
+      font-size: 14.5px;
+    }
+
+    .pp-error {
+      color: #ff8a80;
+    }
+
+    .pp-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 9, 16, 0.82);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      overflow-y: auto;
+      padding:
+        calc(24px + var(--trek-inset-top, 0px))
+        16px
+        calc(24px + var(--trek-inset-bottom, 0px))
+        16px;
+      z-index: 1000;
+    }
+
+    .pp-modal-backdrop[hidden] {
+      display: none;
+    }
+
+    .pp-modal {
+      background: var(--pp-surface);
+      border: 1px solid var(--pp-border);
+      border-radius: 18px;
+      max-width: 720px;
+      width: 100%;
+      max-height: min(88vh, 680px);
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .pp-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--pp-border);
+      gap: 10px;
+    }
+
+    .pp-modal-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .pp-modal-body {
+      padding: 14px 16px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .pp-modal-hint {
+      font-size: 13px;
+      color: var(--pp-muted);
+      text-align: center;
+      margin: 0;
+    }
+
+    .pp-modal-img {
+      max-width: 100%;
+      max-height: min(48vh, 420px);
+      border-radius: 16px;
+      object-fit: contain;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      -webkit-touch-callout: default;
+      user-select: auto;
+    }
+
+    .pp-modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      padding: 12px 16px;
+      border-top: 1px solid var(--pp-border);
+    }
+
+    @media (max-width: 640px) {
+      .pp-shell {
+        padding:
+          calc(10px + var(--trek-inset-top, 0px))
+          12px
+          calc(18px + var(--trek-inset-bottom, 0px))
+          12px;
+      }
+
+      .pp-select,
+      .pp-input {
+        font-size: 16px;
+      }
+
+      .pp-canvas {
+        width: min(350px, 92vw);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="pp-shell">
+    <header class="pp-toolbar" aria-label="Passport controls">
+      <div class="pp-group">
+        <div class="pp-seg" role="group" aria-label="Passport view">
+          <button type="button" data-mode="flights" aria-pressed="true">Flights</button>
+          <button type="button" data-mode="hotels" aria-pressed="false">Hotels</button>
+          <button type="button" data-mode="both" aria-pressed="false">Both</button>
+        </div>
+
+        <select id="pp-year" class="pp-select" aria-label="Year filter">
+          <option value="all">All Time</option>
+        </select>
+
+        <div class="pp-seg" role="group" aria-label="Trip status">
+          <button type="button" data-status="all" aria-pressed="true">All</button>
+          <button type="button" data-status="completed" aria-pressed="false">Completed</button>
+          <button type="button" data-status="upcoming" aria-pressed="false">Upcoming</button>
+        </div>
+
+        <button
+          id="pp-ignore-archived"
+          type="button"
+          class="pp-switch-btn"
+          role="switch"
+          aria-checked="true"
+        >
+          <span class="pp-switch-track" aria-hidden="true"><span class="pp-switch-thumb"></span></span>
+          <span>Ignore archived</span>
+        </button>
+      </div>
+
+      <div class="pp-group">
+        <button id="pp-customize-btn" type="button" class="pp-btn" aria-expanded="false">
+          Customize
+        </button>
+        <button id="pp-copy-btn" type="button" class="pp-btn">Copy Photo</button>
+        <button id="pp-export-btn" type="button" class="pp-btn pp-btn-primary">Export Photo</button>
+      </div>
+    </header>
+
+    <section id="pp-drawer" class="pp-drawer" hidden aria-label="Customize passport appearance">
+      <div class="pp-field">
+        <label for="pp-holder">Holder Name</label>
+        <input id="pp-holder" type="text" class="pp-input" placeholder="Your name" />
+      </div>
+
+      <div class="pp-field">
+        <label for="pp-home">Home Airport (IATA)</label>
+        <input id="pp-home" type="text" maxlength="4" class="pp-input pp-input-sm" placeholder="BOM" />
+      </div>
+
+      <div class="pp-field">
+        <label>Distance Unit</label>
+        <div class="pp-seg" role="group" aria-label="Distance unit">
+          <button type="button" data-unit="km" aria-pressed="true">km</button>
+          <button type="button" data-unit="mi" aria-pressed="false">mi</button>
+        </div>
+      </div>
+
+      <div class="pp-field">
+        <label>Flag Style</label>
+        <div class="pp-seg" role="group" aria-label="Flag style">
+          <button type="button" data-flag-shape="circle" aria-pressed="true">Circle</button>
+          <button type="button" data-flag-shape="rect" aria-pressed="false">Rectangle</button>
+        </div>
+      </div>
+
+      <div class="pp-field">
+        <label>Flag Stacking</label>
+        <button
+          id="pp-flag-stack"
+          type="button"
+          class="pp-switch-btn"
+          role="switch"
+          aria-checked="false"
+        >
+          <span class="pp-switch-track" aria-hidden="true"><span class="pp-switch-thumb"></span></span>
+          <span>Stack flags</span>
+        </button>
+      </div>
+
+      <div class="pp-field" style="grid-column: 1 / -1;">
+        <label>Theme Presets</label>
+        <div id="pp-presets" class="pp-presets"></div>
+      </div>
+
+      <div class="pp-field" style="grid-column: 1 / -1;">
+        <label>Custom Colors</label>
+        <div class="pp-pickers">
+          <select id="pp-color-target" class="pp-select" aria-label="Apply colors to">
+            <option value="active">Active Passport</option>
+            <option value="flights">Flights Card</option>
+            <option value="hotels">Hotels Card</option>
+            <option value="both">Both Cards</option>
+          </select>
+          <label class="pp-color-chip">
+            <input id="pp-color-bg" type="color" value="#0B112B" />
+            <span>Card Background</span>
+          </label>
+          <label class="pp-color-chip">
+            <input id="pp-color-map" type="color" value="#24316B" />
+            <span>Map Color</span>
+          </label>
+          <label class="pp-color-chip">
+            <input id="pp-color-accent" type="color" value="#FF6A57" />
+            <span>Accent / Glow</span>
+          </label>
+          <button id="pp-reset-theme" type="button" class="pp-btn">Reset Colors</button>
+        </div>
+      </div>
+    </section>
+
+    <main class="pp-stage">
+      <div id="pp-status" class="pp-status">Loading travel passport…</div>
+
+      <div id="pp-cards" class="pp-cards" hidden>
+        <div id="pp-wrap-flights" class="pp-card-wrap">
+          <canvas
+            id="pp-canvas-flights"
+            class="pp-canvas"
+            width="1080"
+            height="1920"
+            aria-label="Flight Passport Card"
+          ></canvas>
+          <img id="pp-img-flights" class="pp-card-img" alt="Flight Passport Card" />
+        </div>
+        <div id="pp-wrap-hotels" class="pp-card-wrap" hidden>
+          <canvas
+            id="pp-canvas-hotels"
+            class="pp-canvas"
+            width="1080"
+            height="1920"
+            aria-label="Hotel Passport Card"
+          ></canvas>
+          <img id="pp-img-hotels" class="pp-card-img" alt="Hotel Passport Card" />
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="pp-modal" class="pp-modal-backdrop" hidden role="dialog" aria-modal="true" aria-label="Export Passport Photo">
+    <div class="pp-modal">
+      <div class="pp-modal-head">
+        <span class="pp-modal-title">Passport Photo Ready</span>
+        <button id="pp-modal-close" type="button" class="pp-btn">Close</button>
+      </div>
+      <div class="pp-modal-body">
+        <p id="pp-modal-hint" class="pp-modal-hint">
+          Right-click (Desktop) or press and hold (Mobile) the passport image below to save or copy it.
+        </p>
+        <img id="pp-modal-img" class="pp-modal-img" alt="Exported Travel Passport" />
+      </div>
+      <div class="pp-modal-actions">
+        <button id="pp-modal-download" type="button" class="pp-btn pp-btn-primary">Download PNG</button>
+        <button id="pp-modal-copy" type="button" class="pp-btn">Copy to Clipboard</button>
+        <button id="pp-modal-share" type="button" hidden style="display:none!important" aria-hidden="true"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./fonts.js?v=1.0.3"></script>
+  <script src="./world-geo.js?v=1.0.3"></script>
+  <script src="./flags.js?v=1.0.3"></script>
+  <script src="./app.js?v=1.0.3"></script>
+</body>
+</html>
