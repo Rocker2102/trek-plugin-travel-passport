@@ -2469,18 +2469,19 @@
     'Almost done\u2026',
   ];
 
-  /** Steps through the loading messages, staying on the last. Returns a function that stops it. */
+  /** Cycles through the loading messages every second. Returns a function that stops it. */
   function startLoadingMessages(): () => void {
     const text = document.getElementById('pp-loading-text');
     let index = 0;
     const timer = window.setInterval(() => {
-      if (!text || index >= LOADING_MESSAGES.length - 1) return;
-      text.textContent = LOADING_MESSAGES[++index];
+      if (!text) return;
+      index = (index + 1) % LOADING_MESSAGES.length;
+      text.textContent = LOADING_MESSAGES[index];
       // Restart the entrance animation for the new message.
       text.style.animation = 'none';
       void text.offsetWidth;
       text.style.animation = '';
-    }, 1400);
+    }, 1000);
     return () => window.clearInterval(timer);
   }
 
@@ -2516,6 +2517,7 @@
       applyToolbarState();
       statusEl.hidden = true;
       cardsEl.hidden = false;
+      document.querySelector('.pp-shell')?.classList.remove('pp-is-loading');
       triggerAnimatedRender(true);
       void loadPendingTrips();
 

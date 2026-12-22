@@ -497,6 +497,29 @@
       }
     }
 
+    /* No controls until there is something to control. */
+    .pp-is-loading .pp-toolbar,
+    .pp-is-loading .pp-drawer {
+      display: none;
+    }
+
+    .pp-toolbar {
+      animation: ppControlsIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes ppControlsIn {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pp-toolbar {
+        animation: none;
+      }
+    }
+
     .pp-error {
       color: #ff8a80;
     }
@@ -649,6 +672,22 @@
         padding-top: 0;
       }
 
+      /* The loader takes the whole width, and the column slides in once loaded. */
+      .pp-is-loading .pp-sidebar {
+        display: none;
+      }
+
+      .pp-is-loading .pp-stage {
+        grid-column: 1 / -1;
+      }
+
+      @keyframes ppControlsIn {
+        from {
+          opacity: 0;
+          transform: translateX(-24px);
+        }
+      }
+
       /* Keep a whole card on screen: its height is 16/9 of its width. */
       .pp-canvas {
         width: clamp(260px, calc((100vh - 60px) * 9 / 16), 540px);
@@ -666,7 +705,7 @@
   </style>
 </head>
 <body>
-  <div class="pp-shell">
+  <div class="pp-shell pp-is-loading">
     <div class="pp-sidebar">
       <header class="pp-toolbar" aria-label="Passport controls">
         <div class="pp-group">
@@ -839,9 +878,9 @@
     </div>
   </div>
 
-  <script src="./fonts.js?v=1.0.0"></script>
-  <script src="./world-geo.js?v=1.0.0"></script>
-  <script src="./flags.js?v=1.0.0"></script>
-  <script src="./app.js?v=1.0.0"></script>
+  <script src="./fonts.js?v=1.0.0.1"></script>
+  <script src="./world-geo.js?v=1.0.0.1"></script>
+  <script src="./flags.js?v=1.0.0.1"></script>
+  <script src="./app.js?v=1.0.0.1"></script>
 </body>
 </html>
