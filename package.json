@@ -10,6 +10,7 @@
     "dev": "npm run build && trek-plugin dev",
     "status": "trek-plugin status",
     "validate": "npm run build && trek-plugin validate",
+    "set-version": "node scripts/set-version.js",
     "pack": "npm run build && trek-plugin pack"
   },
   "devDependencies": {
